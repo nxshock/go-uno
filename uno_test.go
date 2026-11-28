@@ -19,14 +19,14 @@ func TestParseRow(t *testing.T) {
 		s        string
 		expected record
 	}{
-		{s: "'': val\n", expected: record{Indent: 0, Directive: directiveNone, ItemMarker: itemMarkerNone, Key: "", Delimiter: delimiterString, Value: "val", lineNumber: 1}},
+		{s: "'': val\n", expected: record{Indent: 0, Directive: directiveNone, ItemMarker: itemMarkerNone, Key: "", Delimiter: delimiterString, Value: "val", lineNumber: 1, emptyKey: true}},
 		{s: "key: val\n", expected: record{Indent: 0, Directive: directiveNone, ItemMarker: itemMarkerNone, Key: "key", Delimiter: delimiterString, Value: "val", lineNumber: 1}},
 		{s: "n_key: val\n", expected: record{Indent: 0, Directive: directiveNone, ItemMarker: itemMarkerNone, Key: "n_key", Delimiter: delimiterString, Value: "val", lineNumber: 1}},
 		{s: "n-key: val\n", expected: record{Indent: 0, Directive: directiveNone, ItemMarker: itemMarkerNone, Key: "n-key", Delimiter: delimiterString, Value: "val", lineNumber: 1}},
 		{s: "-key: val\n", expected: record{Indent: 0, Directive: directiveNone, ItemMarker: itemMarkerNone, Key: "-key", Delimiter: delimiterString, Value: "val", lineNumber: 1}},
 		{s: "n key: val\n", expected: record{Indent: 0, Directive: directiveNone, ItemMarker: itemMarkerNone, Key: "n key", Delimiter: delimiterString, Value: "val", lineNumber: 1}},
 		{s: "1234: val\n", expected: record{Indent: 0, Directive: directiveNone, ItemMarker: itemMarkerNone, Key: "1234", Delimiter: delimiterString, Value: "val", lineNumber: 1}},
-		{s: "key: ''\n", expected: record{Indent: 0, Directive: directiveNone, ItemMarker: itemMarkerNone, Key: "key", Delimiter: delimiterString, Value: "", lineNumber: 1}},
+		{s: "key: ''\n", expected: record{Indent: 0, Directive: directiveNone, ItemMarker: itemMarkerNone, Key: "key", Delimiter: delimiterString, Value: "", lineNumber: 1, emptyValue: true}},
 		{s: "- Key: val\n", expected: record{Indent: 0, Directive: directiveNone, ItemMarker: itemMarkerSliceString, Key: "", Delimiter: delimiterString, Value: "Key: val", lineNumber: 1}},
 		{s: "= Key: val\n", expected: record{Indent: 0, Directive: directiveNone, ItemMarker: itemMarkerSliceTyped, Key: "", Delimiter: delimiterTyped, Value: "Key: val", lineNumber: 1}},
 		{s: "# key: val\n", expected: record{Indent: 0, Directive: directiveMetadata, ItemMarker: itemMarkerNone, Key: "key", Delimiter: delimiterString, Value: "val", lineNumber: 1}},
@@ -1715,4 +1715,47 @@ func TestEmptyStruct(t *testing.T) {
 		"Key2":     []string{"Value 3", "Value 4"},
 	}
 	assert.Equal(t, expected, got)
+}
+
+func TestEmptyKey(t *testing.T) {
+	str := "'': value"
+
+	var gotRaw map[string]any
+	err := Unmarshal([]byte(str), &gotRaw)
+	assert.NoError(t, err)
+
+	expectedRaw := map[string]any{"": "value"}
+	assert.Equal(t, expectedRaw, gotRaw)
+}
+
+func TestEmptyValue(t *testing.T) {
+	str := "Key: ''"
+
+	type S struct {
+		Key string
+	}
+
+	got := S{}
+
+	err := Unmarshal([]byte(str), &got)
+	assert.NoError(t, err)
+	assert.Equal(t, S{Key: ""}, got)
+
+	var gotRaw map[string]any
+	err = Unmarshal([]byte(str), &gotRaw)
+	assert.NoError(t, err)
+
+	expectedRaw := map[string]any{"Key": ""}
+	assert.Equal(t, expectedRaw, gotRaw)
+}
+
+func TestEmptyKeyAndValue(t *testing.T) {
+	str := "'': ''"
+
+	var gotRaw map[string]any
+	err := Unmarshal([]byte(str), &gotRaw)
+	assert.NoError(t, err)
+
+	expectedRaw := map[string]any{"": ""}
+	assert.Equal(t, expectedRaw, gotRaw)
 }

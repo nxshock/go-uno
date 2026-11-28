@@ -46,6 +46,9 @@ type record struct {
 
 	Comment string
 
+	emptyKey   bool
+	emptyValue bool
+
 	lineNumber              uint
 	multilineStringBoundary string
 }

@@ -144,6 +144,8 @@ func (d *Decoder) readRecord(comment string, rec *record) (err error) {
 		rec.Comment = comment
 		rec.lineNumber = d.lastLineNumber + 1
 		rec.multilineStringBoundary = ""
+		rec.emptyKey = false
+		rec.emptyValue = false
 
 		if validMultilineBoundary(token) {
 			rec.multilineStringBoundary = token[:len(token)-1]
@@ -247,6 +249,7 @@ func (d *Decoder) readRecord(comment string, rec *record) (err error) {
 				rec.Key = rec.Key[:len(rec.Key)-2]
 				if rec.Key == "''" {
 					rec.Key = ""
+					rec.emptyKey = true
 				}
 
 				rec.Value, err = d.scanUntil("\n", true)
@@ -285,6 +288,7 @@ func (d *Decoder) readRecord(comment string, rec *record) (err error) {
 		if strings.HasPrefix(rec.Value, "'") && strings.HasSuffix(rec.Value, "'") && rec.Value != "'" {
 			rec.Value = strings.TrimPrefix(rec.Value, "'")
 			rec.Value = strings.TrimSuffix(rec.Value, "'")
+			rec.emptyValue = true
 		}
 
 		break
@@ -342,7 +346,7 @@ func (dec *Decoder) decode(field reflect.Value, indent uint, parentKey string, p
 			return nil
 		}
 
-		if dec.lastRecord.Key != "" && dec.lastRecord.Value == "" && dec.lastRecord.Delimiter == delimiterString {
+		if (dec.lastRecord.Key != "" || dec.lastRecord.emptyKey) && dec.lastRecord.Value == "" && !dec.lastRecord.emptyValue && dec.lastRecord.Delimiter == delimiterString {
 			// New field with types: struct, array, map, multiline string
 
 			field = createAndGetField(field)
@@ -496,7 +500,7 @@ func (dec *Decoder) decode(field reflect.Value, indent uint, parentKey string, p
 					return err
 				}
 			}
-		} else if dec.lastRecord.Key != "" && dec.lastRecord.Value != "" {
+		} else if (dec.lastRecord.Key != "" || dec.lastRecord.emptyKey) && (dec.lastRecord.Value != "" || dec.lastRecord.emptyValue) {
 			// New field with simple value
 
 			field = createAndGetField(field)
@@ -554,7 +558,7 @@ func (dec *Decoder) decode(field reflect.Value, indent uint, parentKey string, p
 				}
 				field.SetMapIndex(reflect.ValueOf(dec.lastRecord.Key), reflect.ValueOf(v))
 			}
-		} else if dec.lastRecord.Key == "" && dec.lastRecord.Value != "" && dec.lastRecord.ItemMarker == itemMarkerNone {
+		} else if dec.lastRecord.Key == "" && !dec.lastRecord.emptyKey && dec.lastRecord.Value != "" && dec.lastRecord.ItemMarker == itemMarkerNone {
 			// simple value
 			v, err := dec.lastRecord.decodeValue(field.Elem().Type())
 			if err != nil {
@@ -562,7 +566,7 @@ func (dec *Decoder) decode(field reflect.Value, indent uint, parentKey string, p
 			}
 
 			field.Set(reflect.ValueOf(v))
-		} else if dec.lastRecord.Key == "" && dec.lastRecord.Value != "" && slices.Contains([]itemMarker{itemMarkerSliceString, itemMarkerSliceTyped}, dec.lastRecord.ItemMarker) {
+		} else if dec.lastRecord.Key == "" && !dec.lastRecord.emptyKey && dec.lastRecord.Value != "" && slices.Contains([]itemMarker{itemMarkerSliceString, itemMarkerSliceTyped}, dec.lastRecord.ItemMarker) {
 			// slice
 			if field.Kind() == reflect.Interface {
 				if field.IsNil() {
@@ -595,7 +599,7 @@ func (dec *Decoder) decode(field reflect.Value, indent uint, parentKey string, p
 			} else {
 				field.Set(reflect.Append(field, reflect.ValueOf(v)))
 			}
-		} else if dec.lastRecord.Key == "" && dec.lastRecord.Value == "" && dec.lastRecord.ItemMarker == itemMarkerMap {
+		} else if dec.lastRecord.Key == "" && !dec.lastRecord.emptyKey && dec.lastRecord.Value == "" && dec.lastRecord.ItemMarker == itemMarkerMap {
 			if field.Type() == reflect.TypeFor[map[string]any]() {
 				// decoding struct to map[string]any
 			} else if field.Kind() != reflect.Slice {
