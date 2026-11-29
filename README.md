@@ -3,7 +3,7 @@
 UNO stands from UNderstandable UNiversal NOtation of Objects. This Go package provides a reflection interface similar to
 Go's standard library `json` package.
 
-This package currenlty targets UNO Core Specification: https://uno.mudrium.ru/uno_core.html.
+This package currenlty targets [UNO Core Specification](https://unodocs.ru/lang/uno_core.html).
 
 > [!CAUTION]
 > Early alpha stage, use with caution.
