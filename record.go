@@ -61,14 +61,14 @@ func decodeValue(s string, valType reflect.Type) (any, error) {
 		valType = valType.Elem()
 	}
 
-	v := reflect.New(valType).Interface() // TODO: causes useless memory allocations
-
-	if f, ok := v.(Unmarshaler); ok {
-		err := f.UnmarshalUno([]byte(s))
-		if err != nil {
-			return nil, err
+	if reflect.PointerTo(valType).Implements(reflect.TypeFor[Unmarshaler]()) {
+		if f, ok := reflect.New(valType).Interface().(Unmarshaler); ok {
+			err := f.UnmarshalUno([]byte(s))
+			if err != nil {
+				return nil, err
+			}
+			return f, nil
 		}
-		return f, nil
 	}
 
 	switch valType.Kind() {
