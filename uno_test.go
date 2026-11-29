@@ -632,11 +632,11 @@ func TestMarshalUnmarshalPointers(t *testing.T) {
 
 type field int
 
-func (f *field) MarshalText() (text []byte, err error) {
+func (f *field) MarshalUno() (text []byte, err error) {
 	return fmt.Appendf(nil, "^%d^", *f), nil
 }
 
-func (f *field) UnmarshalText(text []byte) error {
+func (f *field) UnmarshalUno(text []byte) error {
 	i, err := strconv.Atoi(strings.Trim(string(text), "^"))
 	if err != nil {
 		return err
@@ -656,7 +656,7 @@ func TestMarshaler(t *testing.T) {
 
 	b, err := Marshal(S{F: field(i)})
 	assert.NoError(t, err)
-	assert.Equal(t, "F: ^123^\n", string(b))
+	assert.Equal(t, "F= ^123^\n", string(b))
 }
 
 func TestUnmarshaler(t *testing.T) {

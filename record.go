@@ -1,7 +1,6 @@
 package uno
 
 import (
-	"encoding"
 	"fmt"
 	"math/bits"
 	"reflect"
@@ -58,21 +57,23 @@ func (r *record) decodeValue(valType reflect.Type) (any, error) {
 }
 
 func decodeValue(s string, valType reflect.Type) (any, error) {
-	if valType.String() != "time.Time" {
-		val := reflect.New(valType).Interface()
-		if f, ok := val.(encoding.TextUnmarshaler); ok {
-			err := f.UnmarshalText([]byte(s))
-			return f, err
-		}
-	}
-
 	for valType.Kind() == reflect.Pointer {
 		valType = valType.Elem()
 	}
 
+	v := reflect.New(valType).Interface() // TODO: causes useless memory allocations
+
+	if f, ok := v.(Unmarshaler); ok {
+		err := f.UnmarshalUno([]byte(s))
+		if err != nil {
+			return nil, err
+		}
+		return f, nil
+	}
+
 	switch valType.Kind() {
 	case reflect.Struct:
-		if valType.String() == "time.Time" {
+		if valType == reflect.TypeFor[time.Time]() {
 			for _, layout := range []string{time.RFC3339Nano, time.RFC3339, time.DateOnly, time.TimeOnly} {
 				t, err := time.Parse(layout, s)
 				if err == nil {

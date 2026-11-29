@@ -2,7 +2,6 @@ package uno
 
 import (
 	"bufio"
-	"encoding"
 	"fmt"
 	"io"
 	"reflect"
@@ -35,7 +34,7 @@ func (enc *Encoder) Encode(in any) (err error) {
 
 	switch e.Kind() {
 	case reflect.Struct:
-		if e.Type().String() == "time.Time" {
+		if e.Type() == reflect.TypeFor[time.Time]() {
 			_, err = enc.w.Write([]byte(e.Interface().(time.Time).Format(enc.TimeLayout)))
 			break
 		}
@@ -114,15 +113,13 @@ func (enc *Encoder) encode(field *reflect.StructField, fieldName string, val ref
 		return nil
 	}
 
-	if val.Type().String() != "time.Time" {
-		if f, ok := getPointer(val.Interface()).(encoding.TextMarshaler); ok {
-			b, err := f.MarshalText()
-			if err != nil {
-				return err
-			}
-			fmt.Fprintf(enc.w, "%s%s%s %v\n", prefix, fieldName, string(delimiterString), string(b))
-			return nil
+	if f, ok := getPointer(val.Interface()).(Marshaler); ok {
+		b, err := f.MarshalUno()
+		if err != nil {
+			return err
 		}
+		fmt.Fprintf(enc.w, "%s%s%s %v\n", prefix, fieldName, string(delimiterTyped), string(b))
+		return nil
 	}
 
 	for val.Kind() == reflect.Pointer {
@@ -169,7 +166,7 @@ func (enc *Encoder) encode(field *reflect.StructField, fieldName string, val ref
 			}
 		}
 	case reflect.Struct:
-		if val.Type().String() == "time.Time" {
+		if val.Type() == reflect.TypeFor[time.Time]() {
 			fmt.Fprintf(enc.w, "%s%s%s%s %v\n", prefix, directiveStr, fieldName, string(delimiterTyped), val.Interface().(time.Time).Format(time.RFC3339Nano))
 			return nil
 		} else {
