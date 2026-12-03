@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"reflect"
 	"strconv"
@@ -205,6 +206,8 @@ String:  string`
 }
 
 func TestMarshal(t *testing.T) {
+	location := time.FixedZone("UTC+3", 3*60*60)
+
 	s := struct {
 		Int     int
 		Uint    uint
@@ -218,7 +221,7 @@ func TestMarshal(t *testing.T) {
 		Float64: 0.3,
 		Bool:    true,
 		String:  "string",
-		Time:    time.Date(2006, 5, 4, 3, 2, 1, 0, time.UTC),
+		Time:    time.Date(2006, 5, 4, 3, 2, 1, 0, location),
 	}
 
 	expected := `Int= 1
@@ -226,7 +229,7 @@ Uint= 2
 Float64= 0.3
 Bool= true
 String: string
-Time= 2006-05-04T03:02:01Z
+Time= 2006-05-04_03:02:01+h3
 `
 
 	b, err := Marshal(&s)
@@ -279,6 +282,8 @@ func TestMarshalUnmarshal(t *testing.T) {
 
 	b, err := Marshal(s)
 	assert.NoError(t, err)
+
+	log.Println(string(b))
 
 	newS := S{}
 	err = Unmarshal(b, &newS)
@@ -541,8 +546,8 @@ func TestUnmarshalTime(t *testing.T) {
 		str      string
 		expected S
 	}{
-		{str: "Key: 2006-05-04", expected: S{Key: time.Date(2006, 5, 4, 0, 0, 0, 0, time.UTC)}},
-		{str: "Key: 15:02:01", expected: S{Key: time.Date(0, 1, 1, 15, 2, 1, 0, time.UTC)}},
+		{str: "Key= 2006-05-04", expected: S{Key: time.Date(2006, 5, 4, 0, 0, 0, 0, time.Local)}},
+		{str: "Key= 15:02:01", expected: S{Key: time.Date(0, 1, 1, 15, 2, 1, 0, time.Local)}},
 	}
 
 	for _, test := range tests {
@@ -585,7 +590,7 @@ func TestUnmarshalPointers(t *testing.T) {
 		Time  *time.Time
 	}
 
-	str := "Str: 123\nInt= 456\nFloat= 0.789\nTime= 2006-05-04\n"
+	str := "Str: 123\nInt= 456\nFloat= 0.789\nTime= 2006-05-04z\n"
 
 	pStr := "123"
 	pInt := 456
@@ -1135,7 +1140,7 @@ func TestUnmarshalToSliceOfPointers(t *testing.T) {
 }
 
 func TestUnmarshalToNestedPointer(t *testing.T) {
-	str := "Key= 2001-02-03"
+	str := "Key= 2001-02-03z"
 
 	type S struct {
 		Key **time.Time
@@ -1602,7 +1607,7 @@ func TestMarshalTypes(t *testing.T) {
 		{s: -0.2, expected: "-0.2"},
 		{s: "string", expected: "string"},
 		{s: true, expected: "true"},
-		{s: time.Date(2006, 5, 4, 3, 2, 1, 0, time.UTC), expected: "2006-05-04T03:02:01Z"},
+		{s: time.Date(2006, 5, 4, 3, 2, 1, 0, time.UTC), expected: "2006-05-04_03:02:01z"},
 		{s: []string{"1", "2"}, expected: "- 1\n- 2\n"},
 		{s: []int{1, 2}, expected: "= 1\n= 2\n"},
 		{s: map[string]string{"Key1": "Val1", "Key2": "Val2"}, expected: ". Key1: Val1\n. Key2: Val2\n"},
@@ -1624,7 +1629,7 @@ func TestUnmarshalTypes(t *testing.T) {
 		{expected: -0.2, str: "-0.2"},
 		{expected: "string", str: "string"},
 		{expected: true, str: "true"},
-		{expected: time.Date(2006, 5, 4, 3, 2, 1, 0, time.UTC), str: "2006-05-04T03:02:01Z"},
+		{expected: time.Date(2006, 5, 4, 3, 2, 1, 0, time.UTC), str: "2006-05-04_03:02:01z"},
 		{expected: []string{"1", "2"}, str: "- 1\n- 2\n"},
 		{expected: []int{1, 2}, str: "= 1\n= 2\n"},
 		{expected: map[string]string{"Key1": "Val1", "Key2": "Val2"}, str: ". Key1: Val1\n. Key2: Val2\n"},

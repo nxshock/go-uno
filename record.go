@@ -74,13 +74,11 @@ func decodeValue(s string, valType reflect.Type) (any, error) {
 	switch valType.Kind() {
 	case reflect.Struct:
 		if valType == reflect.TypeFor[time.Time]() {
-			for _, layout := range []string{time.RFC3339Nano, time.RFC3339, time.DateOnly, time.TimeOnly} {
-				t, err := time.Parse(layout, s)
-				if err == nil {
-					return t, nil
-				}
+			t, err := parseDateTime(s)
+			if err != nil {
+				return nil, err
 			}
-			return nil, ErrInvalidTimeLayout
+			return t, nil
 		}
 	case reflect.Int:
 		i, err := strconv.ParseInt(s, 10, bits.UintSize)

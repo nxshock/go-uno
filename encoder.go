@@ -13,14 +13,12 @@ import (
 type Encoder struct {
 	w io.Writer
 
-	TimeLayout  string
 	SortMapKeys bool
 }
 
 func NewEncoder(w io.Writer) *Encoder {
 	enc := Encoder{
 		w:           w,
-		TimeLayout:  defaultEncoderTimeLayout,
 		SortMapKeys: true}
 
 	return &enc
@@ -35,7 +33,7 @@ func (enc *Encoder) Encode(in any) (err error) {
 	switch e.Kind() {
 	case reflect.Struct:
 		if e.Type() == reflect.TypeFor[time.Time]() {
-			_, err = enc.w.Write([]byte(e.Interface().(time.Time).Format(enc.TimeLayout)))
+			_, err = enc.w.Write([]byte(formatTime(e.Interface().(time.Time))))
 			break
 		}
 
@@ -167,7 +165,7 @@ func (enc *Encoder) encode(field *reflect.StructField, fieldName string, val ref
 		}
 	case reflect.Struct:
 		if val.Type() == reflect.TypeFor[time.Time]() {
-			fmt.Fprintf(enc.w, "%s%s%s%s %v\n", prefix, directiveStr, fieldName, string(delimiterTyped), val.Interface().(time.Time).Format(time.RFC3339Nano))
+			fmt.Fprintf(enc.w, "%s%s%s%s %v\n", prefix, directiveStr, fieldName, string(delimiterTyped), formatTime(val.Interface().(time.Time)))
 			return nil
 		} else {
 			if fieldName == "" {

@@ -31,7 +31,6 @@ func NewDecoder(r io.Reader) *Decoder {
 	return &Decoder{
 		scanner:                       scanner,
 		lastLineNumber:                0,
-		TimeLayouts:                   defaultDecoderTimeLayouts,
 		SkipNonExistentMetadataFields: true}
 }
 
