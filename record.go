@@ -52,10 +52,6 @@ type record struct {
 	multilineStringBoundary string
 }
 
-func (r *record) decodeValue(valType reflect.Type) (any, error) {
-	return decodeValue(r.Value, valType)
-}
-
 func decodeValue(s string, valType reflect.Type) (any, error) {
 	for valType.Kind() == reflect.Pointer {
 		valType = valType.Elem()
@@ -93,6 +89,10 @@ func decodeValue(s string, valType reflect.Type) (any, error) {
 		i, err := strconv.ParseInt(s, 10, 32)
 		return int32(i), err
 	case reflect.Int64:
+		if valType == reflect.TypeFor[time.Duration]() {
+			return parseDuration(s)
+		}
+
 		return strconv.ParseInt(s, 10, 64)
 	case reflect.Float32:
 		f, err := strconv.ParseFloat(s, 32)

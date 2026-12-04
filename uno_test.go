@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"io"
-	"log"
 	"math"
 	"reflect"
 	"strconv"
@@ -78,7 +77,7 @@ func TestParseString(t *testing.T) {
 		err := dec.readRecord("", &dec.lastRecord)
 		assert.NoError(t, err)
 
-		v, err := dec.lastRecord.decodeValue(reflect.TypeFor[string]())
+		v, err := decodeValue(dec.lastRecord.Value, reflect.TypeFor[string]())
 		assert.Equal(t, test.expected, v)
 	}
 }
@@ -103,7 +102,7 @@ func TestParseBool(t *testing.T) {
 		dec := NewDecoder(strings.NewReader(test.s))
 		err := dec.readRecord("", &dec.lastRecord)
 		assert.NoError(t, err)
-		v, err := dec.lastRecord.decodeValue(reflect.TypeOf(false))
+		v, err := decodeValue(dec.lastRecord.Value, reflect.TypeOf(false))
 		assert.NoError(t, err)
 		assert.Equal(t, test.expected, v)
 	}
@@ -130,7 +129,7 @@ func TestParseFloat64(t *testing.T) {
 		dec := NewDecoder(strings.NewReader(test.s))
 		err := dec.readRecord("", &dec.lastRecord)
 		assert.NoError(t, err)
-		v, err := dec.lastRecord.decodeValue(reflect.TypeOf(float64(0)))
+		v, err := decodeValue(dec.lastRecord.Value, reflect.TypeFor[float64]())
 		assert.NoError(t, err)
 		assert.Equal(t, test.expected, v)
 	}
@@ -147,7 +146,7 @@ func TestParseFloat64(t *testing.T) {
 		dec := NewDecoder(strings.NewReader(test.s))
 		err := dec.readRecord("", &dec.lastRecord)
 		assert.NoError(t, err)
-		v, err := dec.lastRecord.decodeValue(reflect.TypeOf(float64(0)))
+		v, err := decodeValue(dec.lastRecord.Value, reflect.TypeFor[float64]())
 		assert.NoError(t, err)
 		assert.True(t, math.IsInf(v.(float64), test.sign))
 	}
@@ -155,7 +154,7 @@ func TestParseFloat64(t *testing.T) {
 	dec := NewDecoder(strings.NewReader("key= nan"))
 	err := dec.readRecord("", &dec.lastRecord)
 	assert.NoError(t, err)
-	v, err := dec.lastRecord.decodeValue(reflect.TypeOf(float64(0)))
+	v, err := decodeValue(dec.lastRecord.Value, reflect.TypeFor[float64]())
 	assert.NoError(t, err)
 	assert.True(t, math.IsNaN(v.(float64)))
 }
@@ -254,6 +253,7 @@ func TestMarshalUnmarshal(t *testing.T) {
 		Bool          bool
 		String        string
 		Time          time.Time
+		Duration      time.Duration
 		SliceOfString []string
 		SliceOfInt    []int
 		Map           map[string]string
@@ -275,6 +275,7 @@ func TestMarshalUnmarshal(t *testing.T) {
 		Bool:          true,
 		String:        "string",
 		Time:          time.Date(2006, 5, 4, 3, 2, 1, 0, time.UTC),
+		Duration:      -(time.Hour*12 + time.Minute*34 + time.Second*45 + time.Nanosecond*6),
 		SliceOfString: []string{"val1", "val2", "val3"},
 		SliceOfInt:    []int{1, 2, 3, 4, 5, 6, 7, 8, 9},
 		Map:           map[string]string{"k1": "v1", "k2": "v2", "k3": "v3"},
@@ -282,8 +283,6 @@ func TestMarshalUnmarshal(t *testing.T) {
 
 	b, err := Marshal(s)
 	assert.NoError(t, err)
-
-	log.Println(string(b))
 
 	newS := S{}
 	err = Unmarshal(b, &newS)
@@ -1629,6 +1628,7 @@ func TestUnmarshalTypes(t *testing.T) {
 		{expected: -0.2, str: "-0.2"},
 		{expected: "string", str: "string"},
 		{expected: true, str: "true"},
+		{expected: -(time.Hour*12 + time.Minute*34 + time.Second*45 + time.Nanosecond*6), str: "-h12n34s45.000000006"},
 		{expected: time.Date(2006, 5, 4, 3, 2, 1, 0, time.UTC), str: "2006-05-04_03:02:01z"},
 		{expected: []string{"1", "2"}, str: "- 1\n- 2\n"},
 		{expected: []int{1, 2}, str: "= 1\n= 2\n"},

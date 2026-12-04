@@ -42,11 +42,11 @@ func formatDuration(d time.Duration) string {
 		d = d - time.Duration(hours)*time.Hour
 	}
 	if minutes := d.Minutes(); minutes >= 1 {
-		fmt.Fprintf(sb, "m%d", int(minutes))
+		fmt.Fprintf(sb, "n%d", int(minutes))
 		d = d - time.Duration(minutes)*time.Minute
 	}
 	if seconds := d.Seconds(); seconds > 0 {
-		fmt.Fprintf(sb, "s%f", seconds)
+		fmt.Fprintf(sb, "s%.9f", seconds)
 		d = d - time.Duration(seconds)*time.Minute
 	}
 
@@ -183,6 +183,9 @@ func parseDuration(s string) (time.Duration, error) {
 
 	pieses := make([]string, 0)
 
+	nsec := 0
+
+loop:
 	for len(s) > 0 {
 		l := s[0]
 		s = s[1:]
@@ -201,6 +204,14 @@ func parseDuration(s string) (time.Duration, error) {
 				return 0, fmt.Errorf("wrong format")
 			}
 			pieses = append(pieses, string(append([]byte{l}, tmp...)))
+
+			if l == 's' && len(s) > 0 && s[0] == '.' {
+				pos := 1
+				for ; pos < len(s) && isDigit(s, pos); pos++ {
+				}
+				nsec, _, _ = parseNanoseconds(s, pos)
+				break loop
+			}
 		default:
 			return 0, fmt.Errorf("unexpected char: %s", string(l))
 		}
@@ -212,12 +223,15 @@ func parseDuration(s string) (time.Duration, error) {
 		n, _ := strconv.ParseUint(string(piece[1:]), 10, 64)
 		switch piece[0] {
 		case 'h':
-			result = result + time.Hour*time.Duration(n)
+			result += time.Hour * time.Duration(n)
 		case 'n':
-			result = result + time.Minute*time.Duration(n)
+			result += time.Minute * time.Duration(n)
 		case 's':
-			result = result + time.Second*time.Duration(n)
+			result += time.Second * time.Duration(n)
 		}
+	}
+	if nsec > 0 {
+		result += time.Nanosecond * time.Duration(nsec)
 	}
 	if isNegative {
 		result = -result
@@ -284,7 +298,7 @@ func zoneOffsetName(hr int, mm int, isNegative bool) string {
 	return fmt.Sprintf("UTC%s%02d:%02d", s, hr, mm)
 }
 
-func parseTime2(str []byte) (rest []byte, h int, m int, s int, n int, err error) {
+func parseTime(str []byte) (rest []byte, h int, m int, s int, n int, err error) {
 	if len(str) < len("15:04:05") {
 		err = ErrInvalidTimeLayout
 		return
@@ -394,7 +408,7 @@ func parseDateTime[bytes string | []byte](s bytes) (t time.Time, err error) {
 
 	var tzStr []byte
 
-	tzStr, hour, min, sec, nsec, err = parseTime2([]byte(s))
+	tzStr, hour, min, sec, nsec, err = parseTime([]byte(s))
 	if err != nil {
 		return
 	}

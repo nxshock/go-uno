@@ -16,8 +16,8 @@ func TestFormatTime(t *testing.T) {
 		{t: time.Date(2000, 1, 2, 3, 4, 5, 0, time.UTC), expected: "2000-01-02_03:04:05z"},
 		{t: time.Date(2000, 1, 2, 3, 4, 5, 0, time.FixedZone("UTF+03:00", 3*60*60)), expected: "2000-01-02_03:04:05+h3"},
 		{t: time.Date(2000, 1, 2, 3, 4, 5, 0, time.FixedZone("UTF-03:00", -3*60*60)), expected: "2000-01-02_03:04:05-h3"},
-		{t: time.Date(2000, 1, 2, 3, 4, 5, 0, time.FixedZone("UTF+03:30", 3*60*60+30*60)), expected: "2000-01-02_03:04:05+h3m30"},
-		{t: time.Date(2000, 1, 2, 3, 4, 5, 0, time.FixedZone("UTF-03:30", -3*60*60-30*60)), expected: "2000-01-02_03:04:05-h3m30"},
+		{t: time.Date(2000, 1, 2, 3, 4, 5, 0, time.FixedZone("UTF+03:30", 3*60*60+30*60)), expected: "2000-01-02_03:04:05+h3n30"},
+		{t: time.Date(2000, 1, 2, 3, 4, 5, 0, time.FixedZone("UTF-03:30", -3*60*60-30*60)), expected: "2000-01-02_03:04:05-h3n30"},
 	} {
 		assert.Equal(t, test.expected, formatTime(test.t))
 	}
@@ -43,8 +43,15 @@ func TestParseTime(t *testing.T) {
 	}
 }
 
-func TestParseDuration(t *testing.T) {
-	p, err := parseDuration("-h12n34s45")
+func TestMarshalUnmarshalDuration(t *testing.T) {
+	expected := -(time.Hour*12 + time.Minute*34 + time.Second*45 + time.Nanosecond*6)
+
+	b, err := Marshal(expected)
 	assert.NoError(t, err)
-	assert.Equal(t, -(time.Hour*12 + time.Minute*34 + time.Second*45), p)
+
+	var got time.Duration
+	err = Unmarshal(b, &got)
+	assert.NoError(t, err)
+
+	assert.Equal(t, expected, got)
 }

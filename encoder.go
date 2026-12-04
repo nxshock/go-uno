@@ -69,6 +69,11 @@ func (enc *Encoder) Encode(in any) (err error) {
 		}
 	case reflect.Slice:
 		return enc.encode(nil, "", reflect.ValueOf(in), "")
+	case reflect.Int64:
+		if e.Type() == reflect.TypeFor[time.Duration]() {
+			_, err = enc.w.Write([]byte(formatDuration(e.Interface().(time.Duration))))
+			break
+		}
 	default:
 		_, err = marshalValue(reflect.ValueOf(in), enc.w)
 	}
@@ -134,7 +139,13 @@ func (enc *Encoder) encode(field *reflect.StructField, fieldName string, val ref
 	}
 
 	switch val.Kind() {
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+	case reflect.Int64:
+		if val.Type() == reflect.TypeFor[time.Duration]() {
+			fmt.Fprintf(enc.w, "%s%s%s%s %v\n", prefix, directiveStr, fieldName, string(delimiterTyped), formatDuration(val.Interface().(time.Duration)))
+		} else {
+			fmt.Fprintf(enc.w, "%s%s%s%s %v\n", prefix, directiveStr, fieldName, string(delimiterTyped), val.Interface())
+		}
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32,
 		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
 		reflect.Float32, reflect.Float64,
 		reflect.Bool:

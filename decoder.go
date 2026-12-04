@@ -522,7 +522,7 @@ func (dec *Decoder) decode(field reflect.Value, indent uint, parentKey string, p
 							return newDecodeError(dec.lastRecord.lineNumber, ErrFieldIsNotExported, fieldName, "", "")
 						}
 
-						v, err := dec.lastRecord.decodeValue(field.Type)
+						v, err := decodeValue(dec.lastRecord.Value, field.Type)
 						if err != nil {
 							return err
 						}
@@ -551,7 +551,7 @@ func (dec *Decoder) decode(field reflect.Value, indent uint, parentKey string, p
 				if field.IsNil() {
 					field.Set(reflect.MakeMap(field.Type()))
 				}
-				v, err := dec.lastRecord.decodeValue(field.Type().Elem())
+				v, err := decodeValue(dec.lastRecord.Value, field.Type().Elem())
 				if err != nil {
 					return err
 				}
@@ -559,7 +559,14 @@ func (dec *Decoder) decode(field reflect.Value, indent uint, parentKey string, p
 			}
 		} else if dec.lastRecord.Key == "" && !dec.lastRecord.emptyKey && dec.lastRecord.Value != "" && dec.lastRecord.ItemMarker == itemMarkerNone {
 			// simple value
-			v, err := dec.lastRecord.decodeValue(field.Elem().Type())
+			var tp reflect.Type
+			if field.Type().Kind() == reflect.Interface {
+				tp = field.Elem().Type()
+			} else {
+				tp = field.Type()
+			}
+
+			v, err := decodeValue(dec.lastRecord.Value, tp)
 			if err != nil {
 				return err
 			}
@@ -580,7 +587,7 @@ func (dec *Decoder) decode(field reflect.Value, indent uint, parentKey string, p
 				sliceItemType = field.Type().Elem()
 			}
 
-			v, err := dec.lastRecord.decodeValue(sliceItemType)
+			v, err := decodeValue(dec.lastRecord.Value, sliceItemType)
 			if err != nil {
 				return err
 			}
