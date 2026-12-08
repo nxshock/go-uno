@@ -30,11 +30,9 @@ func setValue(field reflect.Value, value any) {
 	value = v.Interface()
 
 	if field.Kind() == reflect.Pointer {
-		for _, c := range field.Type().String() {
-			if c != '*' {
-				break
-			}
-
+		t := field.Type()
+		for t.Kind() == reflect.Pointer {
+			t = t.Elem()
 			value = getPointer(value)
 		}
 		field.Set(reflect.ValueOf(value))
