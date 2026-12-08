@@ -95,6 +95,7 @@ func BenchmarkMarshalJson(b *testing.B) {
 		SliceOfString: []string{"val1", "val2", "val3"},
 		SliceOfInt:    []int{1, 2, 3, 4, 5, 6, 7, 8, 9},
 	}
+
 	for b.Loop() {
 		json.Marshal(s)
 	}
@@ -182,37 +183,7 @@ func BenchmarkUnmarshalJson(b *testing.B) {
 		SliceOfInt    []int
 	}
 
-	str := `Int= -1
-Int8= -2
-Int16= -3
-Int32= -4
-Int64= -5
-Uint= 6
-Uint8= 7
-Uint16= 8
-Uint32= 9
-Uint64= 10
-Float32= -0.11
-Float64= -0.12
-Bool= true
-String: string
-Time= 2006-05-04_03:02:01z
-Duration= -h12n34s45.000000006
-SliceOfString:
-- val1
-- val2
-- val3
-SliceOfInt:
-= 1
-= 2
-= 3
-= 4
-= 5
-= 6
-= 7
-= 8
-= 9
-`
+	str := `{"Int":-1,"Int8":-2,"Int16":-3,"Int32":-4,"Int64":-5,"Uint":6,"Uint8":7,"Uint16":8,"Uint32":9,"Uint64":10,"Float32":-0.11,"Float64":-0.12,"Bool":true,"String":"string","Time":"2006-05-04T03:02:01Z","Duration":-45285000000006,"SliceOfString":["val1","val2","val3"],"SliceOfInt":[1,2,3,4,5,6,7,8,9]}`
 
 	s := S{}
 
