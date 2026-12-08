@@ -27,15 +27,14 @@ func setValue(field reflect.Value, value any) {
 	for v.Kind() == reflect.Pointer {
 		v = v.Elem()
 	}
-	value = v.Interface()
 
 	if field.Kind() == reflect.Pointer {
 		t := field.Type()
 		for t.Kind() == reflect.Pointer {
 			t = t.Elem()
-			value = getPointer(value)
+			v = getValuePointer(v)
 		}
-		field.Set(reflect.ValueOf(value))
+		field.Set(v)
 	} else {
 		field.Set(v)
 	}
@@ -49,10 +48,16 @@ func targetType(value reflect.Type) reflect.Type {
 	return value
 }
 
-func getPointer(obj any) any {
+func getInterfacePointer(obj any) any {
 	vp := reflect.New(reflect.TypeOf(obj))
 	vp.Elem().Set(reflect.ValueOf(obj))
 	return vp.Interface()
+}
+
+func getValuePointer(obj reflect.Value) reflect.Value {
+	vp := reflect.New(obj.Type())
+	vp.Elem().Set(obj)
+	return vp
 }
 
 func createAndGetField(field reflect.Value) reflect.Value {

@@ -117,7 +117,7 @@ func (enc *Encoder) encode(field *reflect.StructField, fieldName string, val ref
 	}
 
 	if reflect.PointerTo(val.Type()).Implements(reflect.TypeFor[Marshaler]()) {
-		b, err := getPointer(val.Interface()).(Marshaler).MarshalUno()
+		b, err := getValuePointer(val).Interface().(Marshaler).MarshalUno()
 		if err != nil {
 			return err
 		}

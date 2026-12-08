@@ -594,11 +594,11 @@ func (dec *Decoder) decode(field reflect.Value, indent uint, parentKey string, p
 
 			if slices.Contains([]reflect.Kind{reflect.Pointer, reflect.Interface}, field.Kind()) {
 				if field.Elem().Type().Kind() == reflect.Pointer {
-					v = getPointer(v)
+					v = getInterfacePointer(v)
 				}
 			}
 			if field.Type().Kind() != reflect.Interface && field.Type().Elem().Kind() == reflect.Pointer {
-				v = getPointer(v)
+				v = getInterfacePointer(v)
 			}
 			if field.Kind() == reflect.Interface {
 				field.Set(reflect.Append(field.Elem(), reflect.ValueOf(v)))
