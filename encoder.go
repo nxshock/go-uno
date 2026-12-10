@@ -2,13 +2,17 @@ package uno
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
 	"io"
 	"reflect"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
+
+var buffers = &sync.Pool{New: func() any { return new(bytes.Buffer) }}
 
 type Encoder struct {
 	w io.Writer

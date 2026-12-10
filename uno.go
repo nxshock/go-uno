@@ -24,7 +24,10 @@ type UnmarshalerFrom interface {
 }
 
 func Marshal(in any) (out []byte, err error) {
-	buf := new(bytes.Buffer)
+	buf := buffers.Get().(*bytes.Buffer)
+	defer buffers.Put(buf)
+
+	buf.Reset()
 
 	err = NewEncoder(buf).Encode(in)
 
