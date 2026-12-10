@@ -161,6 +161,7 @@ SliceOfInt:
 		Unmarshal([]byte(str), &s)
 	}
 }
+
 func BenchmarkUnmarshalJson(b *testing.B) {
 	type S struct {
 		Int           int

@@ -8,7 +8,10 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 )
+
+var decBuffers = &sync.Pool{New: func() any { return make([]byte, 0, 4*1024) }}
 
 type Decoder struct {
 	scanner        *bufio.Scanner
@@ -27,6 +30,14 @@ type Decoder struct {
 
 func NewDecoder(r io.Reader) *Decoder {
 	scanner := bufio.NewScanner(r)
+
+	b := decBuffers.Get().([]byte)
+	defer func() {
+		b = b[:0]
+		decBuffers.Put(b)
+	}()
+	scanner.Buffer(b, cap(b))
+
 	scanner.Split(tokenSplitFunc)
 	return &Decoder{
 		scanner:                       scanner,

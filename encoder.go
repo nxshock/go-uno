@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-var buffers = &sync.Pool{New: func() any { return new(bytes.Buffer) }}
+var encBuffers = &sync.Pool{New: func() any { return new(bytes.Buffer) }}
 
 type Encoder struct {
 	w io.Writer
