@@ -9,75 +9,100 @@ import (
 )
 
 type Duration struct {
-	negative bool
-	y        uint64 // year
-	q        uint64 // quarter
-	m        uint64 // month
-	w        uint64 // week
-	d        uint64 // day
-	h        uint64 // hour
-	n        uint64 // minute
-	s        uint64 // second
-	ns       uint64 // nanosecond
+	Negative    bool
+	Years       uint64
+	Quarters    uint64
+	Months      uint64
+	Weeks       uint64
+	Days        uint64
+	Hours       uint64
+	Minutes     uint64
+	Seconds     uint64
+	Nanoseconds uint64
 }
 
 func (d *Duration) String() string {
 	buf := new(bytes.Buffer)
 
-	if d.negative {
+	if d.Negative {
 		buf.WriteString("-")
 	}
 
 	hasSep := false
 
-	if d.y > 0 {
-		fmt.Fprintf(buf, "y%d", d.y)
+	if d.Years > 0 {
+		fmt.Fprintf(buf, "y%d", d.Years)
 	}
-	if d.q > 0 {
-		fmt.Fprintf(buf, "q%d", d.q)
+	if d.Quarters > 0 {
+		fmt.Fprintf(buf, "q%d", d.Quarters)
 	}
-	if d.m > 0 {
-		fmt.Fprintf(buf, "m%d", d.m)
+	if d.Months > 0 {
+		fmt.Fprintf(buf, "m%d", d.Months)
 	}
-	if d.w > 0 {
-		fmt.Fprintf(buf, "w%d", d.w)
+	if d.Weeks > 0 {
+		fmt.Fprintf(buf, "w%d", d.Weeks)
 	}
-	if d.d > 0 {
-		fmt.Fprintf(buf, "d%d", d.d)
+	if d.Days > 0 {
+		fmt.Fprintf(buf, "d%d", d.Days)
 	}
-	if d.h > 0 {
+	if d.Hours > 0 {
 		if buf.Len() > 1 && !hasSep {
 			buf.WriteString("_")
 			hasSep = true
 		}
 
-		fmt.Fprintf(buf, "h%d", d.h)
+		fmt.Fprintf(buf, "h%d", d.Hours)
 	}
-	if d.n > 0 {
+	if d.Minutes > 0 {
 		if buf.Len() > 1 && !hasSep {
 			buf.WriteString("_")
 			hasSep = true
 		}
 
-		fmt.Fprintf(buf, "n%d", d.n)
+		fmt.Fprintf(buf, "n%d", d.Minutes)
 	}
-	if d.s > 0 {
+	if d.Seconds > 0 {
 		if buf.Len() > 1 && !hasSep {
 			buf.WriteString("_")
 			hasSep = true
 		}
 
-		fmt.Fprintf(buf, "s%d", d.s)
+		fmt.Fprintf(buf, "s%d", d.Seconds)
 	}
-	if d.ns > 0 {
-		if d.s == 0 {
-			fmt.Fprintf(buf, "s0.%09d", d.ns)
+	if d.Nanoseconds > 0 {
+		if d.Seconds == 0 {
+			fmt.Fprintf(buf, "s0.%09d", d.Nanoseconds)
 		} else {
-			fmt.Fprintf(buf, ".%09d", d.ns)
+			fmt.Fprintf(buf, ".%09d", d.Nanoseconds)
 		}
 	}
 
 	return buf.String()
+}
+
+func GetDuration(d time.Duration) Duration {
+	var result Duration
+
+	if d < 0 {
+		result.Negative = true
+		d *= -1
+	}
+
+	if h := time.Duration(d.Hours()); h >= 1 {
+		result.Hours = uint64(h)
+		d -= h * time.Hour
+	}
+	if m := time.Duration(d.Minutes()); m >= 1 {
+		result.Minutes = uint64(m)
+		d -= m * time.Minute
+	}
+	if s := time.Duration(d.Seconds()); s >= 1 {
+		result.Seconds = uint64(s)
+		d -= s * time.Second
+	}
+	result.Nanoseconds = uint64(d)
+
+	return result
 }
 
 func (d *Duration) MarshalUno() ([]byte, error) {
@@ -90,7 +115,7 @@ func (d *Duration) UnmarshalUno(s []byte) (err error) {
 	}
 
 	if s[0] == '-' {
-		d.negative = true
+		d.Negative = true
 		s = s[1:]
 	}
 
@@ -129,27 +154,27 @@ loop:
 
 			switch l {
 			case 'y':
-				d.y = v
+				d.Years = v
 			case 'q':
-				d.q = v
+				d.Quarters = v
 			case 'm':
-				d.m = v
+				d.Months = v
 			case 'w':
-				d.w = v
+				d.Weeks = v
 			case 'd':
-				d.d = v
+				d.Days = v
 			case 'h':
-				d.h = v
+				d.Hours = v
 			case 'n':
-				d.n = v
+				d.Minutes = v
 			case 's':
-				d.s = v
+				d.Seconds = v
 				if l == 's' && len(s) > 0 && s[0] == '.' {
 					pos := 1
 					for ; pos < len(s) && isDigit(s, pos); pos++ {
 					}
 					nsec, _, _ = parseNanoseconds(s, pos)
-					d.ns = uint64(nsec)
+					d.Nanoseconds = uint64(nsec)
 					break loop
 				}
 			}
@@ -163,29 +188,21 @@ loop:
 	return nil
 }
 
+func (d *Duration) IsRelative() bool {
+	return d.Years > 0 || d.Quarters > 0 || d.Months > 0 || d.Weeks > 0 || d.Days > 0
+}
+
 func (d *Duration) Duration() (time.Duration, error) {
-	if d.y > 0 {
-		return 0, fmt.Errorf("duration with year")
-	}
-	if d.q > 0 {
-		return 0, fmt.Errorf("duration with quarters")
-	}
-	if d.m > 0 {
-		return 0, fmt.Errorf("duration with months")
-	}
-	if d.w > 0 {
-		return 0, fmt.Errorf("duration with weeks")
-	}
-	if d.d > 0 {
-		return 0, fmt.Errorf("duration with days")
+	if d.IsRelative() {
+		return 0, ErrDurationIsRelative
 	}
 
-	result := time.Nanosecond*time.Duration(d.ns) +
-		time.Second*time.Duration(d.s) +
-		time.Minute*time.Duration(d.n) +
-		time.Hour*time.Duration(d.h)
+	result := time.Nanosecond*time.Duration(d.Nanoseconds) +
+		time.Second*time.Duration(d.Seconds) +
+		time.Minute*time.Duration(d.Minutes) +
+		time.Hour*time.Duration(d.Hours)
 
-	if d.negative {
+	if d.Negative {
 		result *= -1
 	}
 
@@ -200,7 +217,7 @@ func ParseDuration(s string) (Duration, error) {
 	var result Duration
 
 	if s[0] == '-' {
-		result.negative = true
+		result.Negative = true
 		s = s[1:]
 	}
 
@@ -239,27 +256,27 @@ loop:
 
 			switch l {
 			case 'y':
-				result.y = v
+				result.Years = v
 			case 'q':
-				result.q = v
+				result.Quarters = v
 			case 'm':
-				result.m = v
+				result.Months = v
 			case 'w':
-				result.w = v
+				result.Weeks = v
 			case 'd':
-				result.d = v
+				result.Days = v
 			case 'h':
-				result.h = v
+				result.Hours = v
 			case 'n':
-				result.n = v
+				result.Minutes = v
 			case 's':
-				result.s = v
+				result.Seconds = v
 				if l == 's' && len(s) > 0 && s[0] == '.' {
 					pos := 1
 					for ; pos < len(s) && isDigit(s, pos); pos++ {
 					}
 					nsec, _, _ = parseNanoseconds(s, pos)
-					result.ns = uint64(nsec)
+					result.Nanoseconds = uint64(nsec)
 					break loop
 				}
 			}

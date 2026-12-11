@@ -22,4 +22,5 @@ var (
 	ErrInvalidTimeLayout                  = errors.New("invalid time layout")
 	ErrInvalidParentTypeOfAnonymousObject = errors.New("invalid parent type of anonymous object")
 	ErrInvalidUnmarshalTargetType         = errors.New("invalid unmarshal target type")
+	ErrDurationIsRelative                 = errors.New("duration is relative")
 )

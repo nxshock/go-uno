@@ -166,78 +166,13 @@ func parseNanoseconds[bytes []byte | string](value bytes, nbytes int) (ns int, r
 	return
 }
 
-func parseDuration(s string) (time.Duration, error) {
-	if len(s) == 0 {
-		return 0, nil
+func parseDuration(s string) (result time.Duration, err error) {
+	var d Duration
+	if err := d.UnmarshalUno([]byte(s)); err != nil {
+		return result, err
 	}
 
-	isNegative := false
-	if s[0] == '-' {
-		isNegative = true
-		s = s[1:]
-	}
-
-	if len(s) == 0 {
-		return 0, fmt.Errorf("only negative sign presented")
-	}
-
-	pieses := make([]string, 0)
-
-	nsec := 0
-
-loop:
-	for len(s) > 0 {
-		l := s[0]
-		s = s[1:]
-		switch {
-		case slices.Contains([]byte{'h', 'n', 's'}, l):
-			var tmp []byte
-			for len(s) > 0 {
-				if s[0] >= '0' && s[0] <= '9' {
-					tmp = append(tmp, s[0])
-					s = s[1:]
-				} else {
-					break
-				}
-			}
-			if len(tmp) == 0 {
-				return 0, fmt.Errorf("wrong format")
-			}
-			pieses = append(pieses, string(append([]byte{l}, tmp...)))
-
-			if l == 's' && len(s) > 0 && s[0] == '.' {
-				pos := 1
-				for ; pos < len(s) && isDigit(s, pos); pos++ {
-				}
-				nsec, _, _ = parseNanoseconds(s, pos)
-				break loop
-			}
-		default:
-			return 0, fmt.Errorf("unexpected char: %s", string(l))
-		}
-	}
-
-	var result time.Duration
-
-	for _, piece := range pieses {
-		n, _ := strconv.ParseUint(string(piece[1:]), 10, 64)
-		switch piece[0] {
-		case 'h':
-			result += time.Hour * time.Duration(n)
-		case 'n':
-			result += time.Minute * time.Duration(n)
-		case 's':
-			result += time.Second * time.Duration(n)
-		}
-	}
-	if nsec > 0 {
-		result += time.Nanosecond * time.Duration(nsec)
-	}
-	if isNegative {
-		result = -result
-	}
-
-	return result, nil
+	return d.Duration()
 }
 
 func parseTimeZone(s []byte) (hr int, mm int, isNegative bool, err error) {

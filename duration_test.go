@@ -11,16 +11,16 @@ func TestParseDuration(t *testing.T) {
 	s := "-y1q2m3w4d5_h6n7s8.000000009"
 
 	expected := Duration{
-		negative: true,
-		y:        1,
-		q:        2,
-		m:        3,
-		w:        4,
-		d:        5,
-		h:        6,
-		n:        7,
-		s:        8,
-		ns:       9}
+		Negative:    true,
+		Years:       1,
+		Quarters:    2,
+		Months:      3,
+		Weeks:       4,
+		Days:        5,
+		Hours:       6,
+		Minutes:     7,
+		Seconds:     8,
+		Nanoseconds: 9}
 
 	got, err := ParseDuration(s)
 	assert.NoError(t, err)
@@ -33,16 +33,16 @@ func TestMarshalUnmarshalDuration(t *testing.T) {
 		s string
 	}{
 		{d: Duration{
-			negative: true,
-			y:        1,
-			q:        2,
-			m:        3,
-			w:        4,
-			d:        5,
-			h:        6,
-			n:        7,
-			s:        8,
-			ns:       9}, s: "-y1q2m3w4d5_h6n7s8.000000009\n"}} {
+			Negative:    true,
+			Years:       1,
+			Quarters:    2,
+			Months:      3,
+			Weeks:       4,
+			Days:        5,
+			Hours:       6,
+			Minutes:     7,
+			Seconds:     8,
+			Nanoseconds: 9}, s: "-y1q2m3w4d5_h6n7s8.000000009\n"}} {
 		b, err := Marshal(test.d)
 		assert.NoError(t, err)
 		assert.Equal(t, test.s, string(b))
@@ -56,11 +56,11 @@ func TestMarshalUnmarshalDuration(t *testing.T) {
 
 func TestDurationDuration(t *testing.T) {
 	d := Duration{
-		negative: true,
-		h:        1,
-		n:        2,
-		s:        3,
-		ns:       4}
+		Negative:    true,
+		Hours:       1,
+		Minutes:     2,
+		Seconds:     3,
+		Nanoseconds: 4}
 
 	got, err := d.Duration()
 	assert.NoError(t, err)
@@ -69,4 +69,22 @@ func TestDurationDuration(t *testing.T) {
 	assert.NoError(t, err)
 
 	assert.Equal(t, expected, got)
+}
+
+func TestRelativeDurationToDuration(t *testing.T) {
+	var d time.Duration
+
+	err := Unmarshal([]byte("y9999"), &d)
+	assert.ErrorIs(t, err, ErrDurationIsRelative)
+}
+
+func TestGetDuration(t *testing.T) {
+	for _, test := range []struct {
+		d        time.Duration
+		expected Duration
+	}{
+		{d: -time.Hour - 2*time.Minute - 3*time.Second - 4*time.Nanosecond, expected: Duration{Negative: true, Hours: 1, Minutes: 2, Seconds: 3, Nanoseconds: 4}},
+	} {
+		assert.Equal(t, test.expected, GetDuration(test.d))
+	}
 }
