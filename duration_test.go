@@ -42,7 +42,23 @@ func TestMarshalUnmarshalDuration(t *testing.T) {
 			Hours:       6,
 			Minutes:     7,
 			Seconds:     8,
-			Nanoseconds: 9}, s: "-y1q2m3w4d5_h6n7s8.000000009\n"}} {
+			Nanoseconds: 9}, s: "-y1q2m3w4d5_h6n7s8.000000009"},
+		{d: Duration{
+			Hours:       1,
+			Minutes:     2,
+			Seconds:     3,
+			Nanoseconds: 4}, s: "h1n2s3.000000004"},
+		{d: Duration{
+			Years:    1,
+			Quarters: 2,
+			Months:   3,
+			Weeks:    4,
+			Days:     5,
+		}, s: "y1q2m3w4d5"},
+		{d: Duration{
+			Nanoseconds: 1,
+		}, s: "s0.000000001"},
+	} {
 		b, err := Marshal(test.d)
 		assert.NoError(t, err)
 		assert.Equal(t, test.s, string(b))

@@ -46,7 +46,7 @@ func (d *Duration) String() string {
 		fmt.Fprintf(buf, "d%d", d.Days)
 	}
 	if d.Hours > 0 {
-		if buf.Len() > 1 && !hasSep {
+		if buf.Len() > 1 && !hasSep && d.Relative() {
 			buf.WriteString("_")
 			hasSep = true
 		}
@@ -54,7 +54,7 @@ func (d *Duration) String() string {
 		fmt.Fprintf(buf, "h%d", d.Hours)
 	}
 	if d.Minutes > 0 {
-		if buf.Len() > 1 && !hasSep {
+		if buf.Len() > 1 && !hasSep && d.Relative() {
 			buf.WriteString("_")
 			hasSep = true
 		}
@@ -62,7 +62,7 @@ func (d *Duration) String() string {
 		fmt.Fprintf(buf, "n%d", d.Minutes)
 	}
 	if d.Seconds > 0 {
-		if buf.Len() > 1 && !hasSep {
+		if buf.Len() > 1 && !hasSep && d.Relative() {
 			buf.WriteString("_")
 			hasSep = true
 		}
@@ -173,7 +173,10 @@ loop:
 					pos := 1
 					for ; pos < len(s) && isDigit(s, pos); pos++ {
 					}
-					nsec, _, _ = parseNanoseconds(s, pos)
+					nsec, err = parseNanoseconds(s, pos)
+					if err != nil {
+						return err
+					}
 					d.Nanoseconds = uint64(nsec)
 					break loop
 				}
@@ -188,12 +191,12 @@ loop:
 	return nil
 }
 
-func (d *Duration) IsRelative() bool {
+func (d *Duration) Relative() bool {
 	return d.Years > 0 || d.Quarters > 0 || d.Months > 0 || d.Weeks > 0 || d.Days > 0
 }
 
 func (d *Duration) Duration() (time.Duration, error) {
-	if d.IsRelative() {
+	if d.Relative() {
 		return 0, ErrDurationIsRelative
 	}
 
@@ -275,7 +278,10 @@ loop:
 					pos := 1
 					for ; pos < len(s) && isDigit(s, pos); pos++ {
 					}
-					nsec, _, _ = parseNanoseconds(s, pos)
+					nsec, err = parseNanoseconds(s, pos)
+					if err != nil {
+						return Duration{}, err
+					}
 					result.Nanoseconds = uint64(nsec)
 					break loop
 				}

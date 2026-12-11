@@ -39,8 +39,8 @@ func (enc *Encoder) Encode(in any) (err error) {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(enc.w, "%v\n", string(b))
-		return nil
+		_, err = enc.w.Write(b)
+		return err
 	}
 
 	switch e.Kind() {
@@ -51,7 +51,7 @@ func (enc *Encoder) Encode(in any) (err error) {
 		}
 
 		for field, value := range e.Fields() {
-			err = enc.encode(&field, getStructFieldName(field), value, "")
+			err = enc.encode(&field, getStructFieldName(field), value, "", "\n")
 			if err != nil {
 				break
 			}
@@ -64,7 +64,7 @@ func (enc *Encoder) Encode(in any) (err error) {
 			for _, key := range keys {
 				keyStr := key.Interface().(string)
 
-				err := enc.encode(nil, keyStr, e.MapIndex(key), iif(e.Type() == reflect.TypeFor[map[string]any](), "", ". "))
+				err := enc.encode(nil, keyStr, e.MapIndex(key), iif(e.Type() == reflect.TypeFor[map[string]any](), "", ". "), "\n")
 				if err != nil {
 					break
 				}
@@ -74,14 +74,14 @@ func (enc *Encoder) Encode(in any) (err error) {
 			for iter.Next() {
 				key := iter.Key().Interface().(string)
 
-				err := enc.encode(nil, key, iter.Value(), "")
+				err := enc.encode(nil, key, iter.Value(), "", "\n")
 				if err != nil {
 					break
 				}
 			}
 		}
 	case reflect.Slice:
-		return enc.encode(nil, "", reflect.ValueOf(in), "")
+		return enc.encode(nil, "", reflect.ValueOf(in), "", "\n")
 	case reflect.Int64:
 		if e.Type() == reflect.TypeFor[time.Duration]() {
 			_, err = enc.w.Write([]byte(formatDuration(e.Interface().(time.Duration))))
@@ -120,7 +120,7 @@ func multilineBoundary(s string) string {
 	return strings.Repeat("'", max+1)
 }
 
-func (enc *Encoder) encode(field *reflect.StructField, fieldName string, val reflect.Value, prefix string) error {
+func (enc *Encoder) encode(field *reflect.StructField, fieldName string, val reflect.Value, prefix string, suffix string) error {
 	if fieldName == "-" {
 		return nil
 	}
@@ -134,7 +134,7 @@ func (enc *Encoder) encode(field *reflect.StructField, fieldName string, val ref
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(enc.w, "%s%s%s %v\n", prefix, fieldName, string(delimiterTyped), string(b))
+		fmt.Fprintf(enc.w, "%s%s%s %v%s", prefix, fieldName, string(delimiterTyped), string(b), suffix)
 		return nil
 	}
 
@@ -154,27 +154,27 @@ func (enc *Encoder) encode(field *reflect.StructField, fieldName string, val ref
 	switch val.Kind() {
 	case reflect.Int64:
 		if val.Type() == reflect.TypeFor[time.Duration]() {
-			fmt.Fprintf(enc.w, "%s%s%s%s %v\n", prefix, directiveStr, fieldName, string(delimiterTyped), formatDuration(val.Interface().(time.Duration)))
+			fmt.Fprintf(enc.w, "%s%s%s%s %v%s", prefix, directiveStr, fieldName, string(delimiterTyped), formatDuration(val.Interface().(time.Duration)), suffix)
 		} else {
-			fmt.Fprintf(enc.w, "%s%s%s%s %v\n", prefix, directiveStr, fieldName, string(delimiterTyped), val.Interface())
+			fmt.Fprintf(enc.w, "%s%s%s%s %v%s", prefix, directiveStr, fieldName, string(delimiterTyped), val.Interface(), suffix)
 		}
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32,
 		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
 		reflect.Float32, reflect.Float64,
 		reflect.Bool:
 
-		fmt.Fprintf(enc.w, "%s%s%s%s %v\n", prefix, directiveStr, fieldName, string(delimiterTyped), val.Interface())
+		fmt.Fprintf(enc.w, "%s%s%s%s %v%s", prefix, directiveStr, fieldName, string(delimiterTyped), val.Interface(), suffix)
 	case reflect.String:
 		str := val.Interface().(string)
 		if strings.Contains(str, "\n") {
 			mb := multilineBoundary(str)
-			fmt.Fprintf(enc.w, "%s%s%s:\n%s\n%v\n%s\n", prefix, directiveStr, fieldName, mb, str, mb)
+			fmt.Fprintf(enc.w, "%s%s%s:\n%s\n%v\n%s%s", prefix, directiveStr, fieldName, mb, str, mb, suffix)
 		} else {
 			delimiter := string(delimiterString)
 			if fieldName == "" {
 				delimiter = "-"
 			}
-			fmt.Fprintf(enc.w, "%s%s%s%s %v\n", prefix, directiveStr, fieldName, delimiter, str)
+			fmt.Fprintf(enc.w, "%s%s%s%s %v%s", prefix, directiveStr, fieldName, delimiter, str, suffix)
 		}
 	case reflect.Slice, reflect.Array:
 		if fieldName != "" {
@@ -182,14 +182,14 @@ func (enc *Encoder) encode(field *reflect.StructField, fieldName string, val ref
 		}
 
 		for i := range val.Len() {
-			err := enc.encode(nil, "", val.Index(i), prefix)
+			err := enc.encode(nil, "", val.Index(i), prefix, "\n")
 			if err != nil {
 				return err
 			}
 		}
 	case reflect.Struct:
 		if val.Type() == reflect.TypeFor[time.Time]() {
-			fmt.Fprintf(enc.w, "%s%s%s%s %v\n", prefix, directiveStr, fieldName, string(delimiterTyped), formatTime(val.Interface().(time.Time)))
+			fmt.Fprintf(enc.w, "%s%s%s%s %v%s", prefix, directiveStr, fieldName, string(delimiterTyped), formatTime(val.Interface().(time.Time)), suffix)
 			return nil
 		} else {
 			if fieldName == "" {
@@ -199,7 +199,7 @@ func (enc *Encoder) encode(field *reflect.StructField, fieldName string, val ref
 			}
 			newPrefix := strings.TrimSuffix(prefix, ". ")
 			for field, value := range val.Fields() {
-				err := enc.encode(&field, getStructFieldName(field), value, newPrefix+"\t")
+				err := enc.encode(&field, getStructFieldName(field), value, newPrefix+"\t", "\n")
 				if err != nil {
 					return err
 				}
@@ -226,7 +226,7 @@ func (enc *Encoder) encode(field *reflect.StructField, fieldName string, val ref
 			} else {
 				newPrefix += ". "
 			}
-			err := enc.encode(nil, key.String(), val.MapIndex(key), newPrefix)
+			err := enc.encode(nil, key.String(), val.MapIndex(key), newPrefix, "\n")
 			if err != nil {
 				return err
 			}
