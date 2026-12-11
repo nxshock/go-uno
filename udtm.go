@@ -141,9 +141,9 @@ func atoi[bytes []byte | string](s bytes) (x int, err error) {
 	return x, nil
 }
 
-func parseNanoseconds[bytes []byte | string](value bytes, nbytes int) (ns int, rangeErrString string, err error) {
+func parseNanoseconds[bytes []byte | string](value bytes, nbytes int) (ns int, err error) {
 	if !commaOrPeriod(value[0]) {
-		err = errBad
+		err = ErrInvalidTimeLayout
 		return
 	}
 	if nbytes > 10 {
@@ -151,10 +151,6 @@ func parseNanoseconds[bytes []byte | string](value bytes, nbytes int) (ns int, r
 		nbytes = 10
 	}
 	if ns, err = atoi(value[1:nbytes]); err != nil {
-		return
-	}
-	if ns < 0 {
-		rangeErrString = "fractional second"
 		return
 	}
 	// We need nanoseconds, which means scaling by the number
@@ -189,7 +185,7 @@ func parseTimeZone(s []byte) (hr int, mm int, isNegative bool, err error) {
 	}
 
 	if len(s) == 0 {
-		return 0, 0, false, fmt.Errorf("only negative sign presented")
+		return 0, 0, false, fmt.Errorf("%w: only negative sign is present", ErrInvalidTimeLayout)
 	}
 
 	for len(s) > 0 {
@@ -207,7 +203,7 @@ func parseTimeZone(s []byte) (hr int, mm int, isNegative bool, err error) {
 				}
 			}
 			if len(tmp) == 0 {
-				return 0, 0, false, fmt.Errorf("wrong format")
+				return 0, 0, false, ErrInvalidTimeLayout
 			}
 			n, _ := strconv.ParseUint(string(tmp), 10, 64)
 			switch l {
@@ -217,7 +213,7 @@ func parseTimeZone(s []byte) (hr int, mm int, isNegative bool, err error) {
 				mm = int(n)
 			}
 		default:
-			return 0, 0, false, fmt.Errorf("unexpected char: %s", string(l))
+			return 0, 0, false, fmt.Errorf("%w: unexpected char: %s", ErrInvalidTimeLayout, string(l))
 		}
 	}
 
@@ -274,7 +270,10 @@ func parseTime(str []byte) (rest []byte, h int, m int, s int, n int, err error) 
 		pos := 2
 		for ; pos < len(str) && isDigit(str, pos); pos++ {
 		}
-		n, _, _ = parseNanoseconds(str, pos)
+		n, err = parseNanoseconds(str, pos)
+		if err != nil {
+			return
+		}
 		str = str[pos:]
 	}
 
