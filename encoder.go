@@ -34,6 +34,15 @@ func (enc *Encoder) Encode(in any) (err error) {
 		e = e.Elem()
 	}
 
+	if reflect.PointerTo(e.Type()).Implements(reflect.TypeFor[Marshaler]()) {
+		b, err := getInterfacePointer(e.Interface()).(Marshaler).MarshalUno()
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(enc.w, "%v\n", string(b))
+		return nil
+	}
+
 	switch e.Kind() {
 	case reflect.Struct:
 		if e.Type() == reflect.TypeFor[time.Time]() {

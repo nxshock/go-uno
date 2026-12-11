@@ -637,10 +637,26 @@ func (dec *Decoder) decode(field reflect.Value, indent uint, parentKey string, p
 	return err
 }
 
-func (dec *Decoder) Decode(out any) (err error) {
+func (dec *Decoder) Decode(out any) error {
 	value := reflect.ValueOf(out)
 	for value.Kind() == reflect.Pointer {
 		value = value.Elem()
+	}
+
+	if reflect.PointerTo(value.Type()).Implements(reflect.TypeFor[Unmarshaler]()) {
+		b, err := dec.scanUntil("", false)
+		if err != nil {
+			return err
+		}
+		b = strings.TrimSuffix(b, "\n")
+
+		tmp := getInterfacePointer(value.Interface()).(Unmarshaler)
+		err = tmp.UnmarshalUno([]byte(b))
+		if err != nil {
+			return err
+		}
+
+		value.Set(reflect.ValueOf(tmp).Elem())
 	}
 
 	return dec.decode(value, 0, "<root>", -1)
