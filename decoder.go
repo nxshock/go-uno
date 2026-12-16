@@ -245,8 +245,14 @@ func (d *Decoder) readRecord(comment string, rec *record) (err error) {
 					return err
 				}
 			default:
-				rec.ItemMarker = itemMarkerNone
-				rec.Key += token
+				if token[len(token)-1] == ':' {
+					// key with nil value
+					rec.Key += token[:len(token)-1]
+					return err
+				} else {
+					rec.ItemMarker = itemMarkerNone
+					rec.Key += token
+				}
 			}
 
 			if strings.HasSuffix(rec.Key, ": ") || strings.HasSuffix(rec.Key, "= ") {
@@ -337,20 +343,7 @@ func (dec *Decoder) decode(field reflect.Value, indent uint, parentKey string, p
 			return newDecodeError(dec.lastRecord.lineNumber, ErrInvalidIndentation, dec.lastRecord.Key, fmt.Sprint(indent), fmt.Sprint(dec.lastRecord.Indent))
 		}
 
-		if parentItemMarker == itemMarkerNone && parentItemMarker != dec.lastRecord.ItemMarker {
-			dec.nextRecord = dec.lastRecord
-			dec.useNextRecord = true
-			return nil
-		}
 		if parentItemMarker != -1 && parentItemMarker != itemMarkerNone && dec.lastRecord.ItemMarker != parentItemMarker {
-			dec.nextRecord = dec.lastRecord
-			dec.useNextRecord = true
-			return nil
-		}
-
-		if dec.lastRecord.ItemMarker == itemMarkerNone && field.Kind() == reflect.Map && field.Type().Key().Kind() == reflect.String && field.Type().Elem().Kind() == reflect.Interface {
-			// decodding struct to map[string]any
-		} else if dec.lastRecord.ItemMarker == itemMarkerNone && slices.Contains([]reflect.Kind{reflect.Array, reflect.Slice, reflect.Map}, field.Kind()) { // TODO: implement mixed type arrays
 			dec.nextRecord = dec.lastRecord
 			dec.useNextRecord = true
 			return nil
@@ -363,7 +356,14 @@ func (dec *Decoder) decode(field reflect.Value, indent uint, parentKey string, p
 
 			if field.Kind() == reflect.Map {
 				err = dec.readRecord("", &dec.nextRecord)
-				if err != nil {
+				if err == io.EOF {
+					if field.Type() == reflect.TypeFor[map[string]any]() {
+						if field.IsZero() {
+							field.Set(reflect.MakeMap(field.Type()))
+						}
+						field.SetMapIndex(reflect.ValueOf(dec.lastRecord.Key), reflect.ValueOf(dec.lastRecord.Value))
+					}
+				} else if err != nil {
 					return err
 				}
 				if dec.nextRecord.Indent == dec.lastRecord.Indent && dec.nextRecord.ItemMarker == itemMarkerMap && dec.lastRecord.ItemMarker == itemMarkerMap && dec.nextRecord.Key != "" {
@@ -435,6 +435,10 @@ func (dec *Decoder) decode(field reflect.Value, indent uint, parentKey string, p
 				return newDecodeError(dec.lastRecord.lineNumber, err, dec.lastRecord.Key, "", "") // TODO: add proper error.Error() format
 			}
 			dec.useNextRecord = true
+
+			if dec.lastRecord.Key != "" && dec.lastRecord.Value == "" && !dec.lastRecord.emptyValue && dec.nextRecord.Indent <= dec.lastRecord.Indent && !(dec.nextRecord.Indent == dec.lastRecord.Indent && slices.Contains([]itemMarker{itemMarkerMap, itemMarkerSliceString, itemMarkerSliceTyped}, dec.nextRecord.ItemMarker)) && dec.nextRecord.multilineStringBoundary == "" {
+				continue
+			}
 
 			if field.Type() == reflect.TypeFor[RawMessage]() {
 				var s string
@@ -510,7 +514,7 @@ func (dec *Decoder) decode(field reflect.Value, indent uint, parentKey string, p
 					return err
 				}
 			}
-		} else if (dec.lastRecord.Key != "" || dec.lastRecord.emptyKey) && (dec.lastRecord.Value != "" || dec.lastRecord.emptyValue) {
+		} else if (dec.lastRecord.Key != "" || dec.lastRecord.emptyKey) && (dec.lastRecord.Value != "" /* || dec.lastRecord.emptyValue*/) {
 			// New field with simple value
 
 			field = createAndGetField(field)
@@ -630,6 +634,20 @@ func (dec *Decoder) decode(field reflect.Value, indent uint, parentKey string, p
 				return err
 			}
 			field.Set(reflect.Append(field, obj.Elem()))
+		} else if dec.lastRecord.emptyValue {
+			if field.Type() == reflect.TypeFor[map[string]any]() {
+				if field.IsZero() {
+					field.Set(reflect.MakeMap(field.Type()))
+				}
+				field.SetMapIndex(reflect.ValueOf(dec.lastRecord.Key), reflect.ValueOf(dec.lastRecord.Value))
+			}
+		} else if dec.lastRecord.Key != "" {
+			if field.Type() == reflect.TypeFor[map[string]any]() {
+				if field.IsZero() {
+					field.Set(reflect.MakeMap(field.Type()))
+				}
+				field.SetMapIndex(reflect.ValueOf(dec.lastRecord.Key), reflect.Zero(reflect.TypeFor[any]()))
+			}
 		} else {
 			return errors.New("unwknown conditions")
 		}

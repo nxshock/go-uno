@@ -1733,7 +1733,7 @@ func TestEmptyKey(t *testing.T) {
 	assert.Equal(t, expectedRaw, gotRaw)
 }
 
-func TestEmptyValue(t *testing.T) {
+func TestEmptyStrValue(t *testing.T) {
 	str := "Key: ''"
 
 	type S struct {
@@ -1752,6 +1752,39 @@ func TestEmptyValue(t *testing.T) {
 
 	expectedRaw := map[string]any{"Key": ""}
 	assert.Equal(t, expectedRaw, gotRaw)
+}
+
+func TestEmptyValueToStruct(t *testing.T) {
+	str := "Key1:\nKey2:\nKey3: value\nKey4:"
+
+	type S struct {
+		Key1 string
+		Key2 string
+		Key3 string
+		Key4 string
+	}
+
+	var got S
+
+	err := Unmarshal([]byte(str), &got)
+	assert.NoError(t, err)
+	assert.Equal(t, S{Key3: "value"}, got)
+}
+
+func TestEmptyValueToRawMap(t *testing.T) {
+	str := "Key1:\nKey2:\nKey3: value\nKey4:\n"
+
+	var got map[string]any
+
+	expected := map[string]any{
+		"Key1": nil,
+		"Key2": nil,
+		"Key3": "value",
+		"Key4": nil}
+
+	err := Unmarshal([]byte(str), &got)
+	assert.NoError(t, err)
+	assert.Equal(t, expected, got)
 }
 
 func TestEmptyKeyAndValue(t *testing.T) {
