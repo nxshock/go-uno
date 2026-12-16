@@ -274,7 +274,7 @@ func TestMarshalUnmarshal(t *testing.T) {
 		Float64:       -0.12,
 		Bool:          true,
 		String:        "string",
-		Time:          time.Date(2006, 5, 4, 3, 2, 1, 0, time.UTC),
+		Time:          time.Date(2006, 5, 4, 3, 2, 1, 0, time.FixedZone("UTC+03:00", 3*60*60)),
 		Duration:      -(time.Hour*12 + time.Minute*34 + time.Second*45 + time.Nanosecond*6),
 		SliceOfString: []string{"val1", "val2", "val3"},
 		SliceOfInt:    []int{1, 2, 3, 4, 5, 6, 7, 8, 9},

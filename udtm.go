@@ -10,21 +10,7 @@ import (
 )
 
 var errLeadingInt = errors.New("time: bad [0-9]*") // never printed
-var errBad = errors.New("bad value for field")     // placeholder not passed to user
 var errAtoi = errors.New("time: invalid number")   // never printed, just needs to be non-nil for return by atoi
-
-func parseOffsetStr(s string) time.Duration {
-	fields := strings.Split(s, ":")
-	hours, _ := strconv.ParseInt(fields[0], 10, 8)
-	minutes, _ := strconv.ParseInt(fields[1], 10, 8)
-
-	sign := 1
-	if s[0] == '-' {
-		sign = -1
-	}
-
-	return time.Duration(hours)*time.Hour + time.Duration(sign)*time.Duration(minutes)*time.Minute
-}
 
 func formatDuration(d time.Duration) string {
 	sb := new(strings.Builder)
@@ -60,7 +46,9 @@ func formatTime(t time.Time) string {
 		return dt + "z"
 	}
 
-	return dt + formatDuration(parseOffsetStr(t.Format("-07:00")))
+	_, offset := t.Zone()
+
+	return dt + formatDuration(time.Second*time.Duration(offset))
 }
 
 // isDigit reports whether s[i] is in range and is a decimal digit.
